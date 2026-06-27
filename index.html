@@ -278,7 +278,7 @@ function draw() {
   // スネーク
   snake.forEach((seg, i) => {
     const t = 1 - i / snake.length;
-    const r = Math.round(0 + t * 0);
+    const r = 0;
     const g = Math.round(180 + t * 75);
     const b = Math.round(100 + t * 55);
     ctx.shadowColor = `rgb(${r},${g},${b})`;
