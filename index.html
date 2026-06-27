@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake ゲーム</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0f0f1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', sans-serif;
+      color: #fff;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #00ff88, #00ccff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #scoreboard {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 16px;
+      font-size: 1rem;
+      letter-spacing: 1px;
+    }
+
+    .score-box { text-align: center; }
+    .score-label { color: #888; font-size: 0.75rem; text-transform: uppercase; }
+    .score-value { font-size: 1.6rem; font-weight: bold; color: #00ff88; }
+    #best-value { color: #ffcc00; }
+
+    #canvas-wrapper {
+      position: relative;
+      border: 2px solid #333;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 255, 136, 0.15);
+    }
+
+    canvas { display: block; background: #111122; }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 10, 26, 0.88);
+      gap: 14px;
+    }
+
+    #overlay h2 { font-size: 1.8rem; color: #00ff88; letter-spacing: 2px; }
+    #overlay p  { color: #aaa; font-size: 0.9rem; }
+
+    .difficulty-row { display: flex; gap: 10px; margin-top: 4px; }
+
+    .diff-btn {
+      padding: 6px 18px;
+      border: 2px solid #333;
+      border-radius: 20px;
+      background: transparent;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    .diff-btn:hover, .diff-btn.active {
+      border-color: #00ff88;
+      color: #00ff88;
+    }
+
+    #start-btn {
+      margin-top: 8px;
+      padding: 10px 36px;
+      background: linear-gradient(90deg, #00ff88, #00ccff);
+      border: none;
+      border-radius: 24px;
+      color: #0f0f1a;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: transform 0.15s;
+    }
+    #start-btn:hover { transform: scale(1.05); }
+
+    #controls {
+      margin-top: 14px;
+      color: #555;
+      font-size: 0.78rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    #dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 48px);
+      gap: 4px;
+      margin-top: 16px;
+    }
+
+    .dpad-btn {
+      width: 48px;
+      height: 48px;
+      background: #1e1e33;
+      border: 2px solid #333;
+      border-radius: 10px;
+      color: #00ff88;
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: background 0.1s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: #00ff8833;
+      transform: scale(0.92);
+    }
+    .dpad-empty { visibility: hidden; }
+  </style>
+</head>
+<body>
+
+<h1>🐍 SNAKE</h1>
+
+<div id="scoreboard">
+  <div class="score-box">
+    <div class="score-label">スコア</div>
+    <div class="score-value" id="score-value">0</div>
+  </div>
+  <div class="score-box">
+    <div class="score-label">ベスト</div>
+    <div class="score-value" id="best-value">0</div>
+  </div>
+</div>
+
+<div id="canvas-wrapper">
+  <canvas id="canvas" width="400" height="400"></canvas>
+
+  <div id="overlay">
+    <h2 id="overlay-title">SNAKE</h2>
+    <p id="overlay-msg">矢印キー または WASD で操作</p>
+
+    <div class="difficulty-row">
+      <button class="diff-btn" onclick="setSpeed(120, this)">やさしい</button>
+      <button class="diff-btn active" onclick="setSpeed(80, this)">ふつう</button>
+      <button class="diff-btn" onclick="setSpeed(50, this)">むずかしい</button>
+    </div>
+
+    <button id="start-btn" onclick="startGame()">スタート</button>
+  </div>
+</div>
+
+<div id="controls">
+  ↑ ↓ ← →  または  W A S D で移動　／　P で一時停止
+</div>
+
+<div id="dpad">
+  <div class="dpad-empty"></div>
+  <button class="dpad-btn" id="btn-up"    onclick="steer(0,-1)">▲</button>
+  <div class="dpad-empty"></div>
+  <button class="dpad-btn" id="btn-left"  onclick="steer(-1,0)">◀</button>
+  <div class="dpad-empty"></div>
+  <button class="dpad-btn" id="btn-right" onclick="steer(1,0)">▶</button>
+  <div class="dpad-empty"></div>
+  <button class="dpad-btn" id="btn-down"  onclick="steer(0,1)">▼</button>
+  <div class="dpad-empty"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayMsg = document.getElementById('overlay-msg');
+const scoreEl = document.getElementById('score-value');
+const bestEl  = document.getElementById('best-value');
+
+const GRID = 20;
+const COLS = canvas.width  / GRID;
+const ROWS = canvas.height / GRID;
+
+let snake, dir, nextDir, food, score, best, interval, speed, paused, running;
+
+best = parseInt(localStorage.getItem('snake-best') || '0');
+bestEl.textContent = best;
+speed = 80;
+
+function setSpeed(s, btn) {
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  speed = s;
+}
+
+function startGame() {
+  overlay.style.display = 'none';
+  snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+  dir = { x: 1, y: 0 };
+  nextDir = { x: 1, y: 0 };
+  score = 0;
+  paused = false;
+  running = true;
+  scoreEl.textContent = 0;
+  placeFood();
+  clearInterval(interval);
+  interval = setInterval(tick, speed);
+}
+
+function placeFood() {
+  let pos;
+  do {
+    pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+  } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+  food = pos;
+}
+
+function tick() {
+  if (paused) return;
+
+  dir = nextDir;
+  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+  // 壁衝突
+  if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) return gameOver();
+  // 自分衝突
+  if (snake.some(s => s.x === head.x && s.y === head.y)) return gameOver();
+
+  snake.unshift(head);
+
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    scoreEl.textContent = score;
+    if (score > best) { best = score; bestEl.textContent = best; localStorage.setItem('snake-best', best); }
+    placeFood();
+  } else {
+    snake.pop();
+  }
+
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle = '#111122';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // グリッド (薄く)
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x <= canvas.width; x += GRID) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y <= canvas.height; y += GRID) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+  // 食べ物
+  const fx = food.x * GRID, fy = food.y * GRID;
+  ctx.shadowColor = '#ff4466';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ff4466';
+  ctx.beginPath();
+  ctx.arc(fx + GRID/2, fy + GRID/2, GRID/2 - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // スネーク
+  snake.forEach((seg, i) => {
+    const t = 1 - i / snake.length;
+    const r = Math.round(0 + t * 0);
+    const g = Math.round(180 + t * 75);
+    const b = Math.round(100 + t * 55);
+    ctx.shadowColor = `rgb(${r},${g},${b})`;
+    ctx.shadowBlur = i === 0 ? 14 : 4;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath();
+    const radius = i === 0 ? 6 : 5;
+    ctx.roundRect(seg.x * GRID + 1, seg.y * GRID + 1, GRID - 2, GRID - 2, radius);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+
+  // 目
+  const hx = snake[0].x * GRID, hy = snake[0].y * GRID;
+  ctx.fillStyle = '#0f0f1a';
+  const eye1 = getEyePos(dir, hx, hy, -1);
+  const eye2 = getEyePos(dir, hx, hy,  1);
+  ctx.beginPath(); ctx.arc(eye1.x, eye1.y, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(eye2.x, eye2.y, 2.5, 0, Math.PI*2); ctx.fill();
+}
+
+function getEyePos(d, hx, hy, side) {
+  const cx = hx + GRID/2, cy = hy + GRID/2;
+  if (d.x === 1)  return { x: cx + 4, y: cy + side * 4 };
+  if (d.x === -1) return { x: cx - 4, y: cy + side * 4 };
+  if (d.y === 1)  return { x: cx + side * 4, y: cy + 4 };
+  return { x: cx + side * 4, y: cy - 4 };
+}
+
+function gameOver() {
+  clearInterval(interval);
+  running = false;
+  overlayTitle.textContent = 'ゲームオーバー';
+  overlayMsg.textContent = `スコア: ${score}　ベスト: ${best}`;
+  document.getElementById('start-btn').textContent = 'もう一度';
+  overlay.style.display = 'flex';
+}
+
+function steer(dx, dy) {
+  if (!running) return;
+  if (dx === -dir.x && dy === -dir.y) return;
+  nextDir = { x: dx, y: dy };
+}
+
+document.addEventListener('keydown', e => {
+  if (!running) return;
+
+  if (e.key === 'p' || e.key === 'P') {
+    paused = !paused;
+    return;
+  }
+
+  const map = {
+    ArrowUp: {x:0,y:-1}, ArrowDown: {x:0,y:1},
+    ArrowLeft: {x:-1,y:0}, ArrowRight: {x:1,y:0},
+    w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0},
+    W:{x:0,y:-1}, S:{x:0,y:1}, A:{x:-1,y:0}, D:{x:1,y:0},
+  };
+  const newDir = map[e.key];
+  if (!newDir) return;
+  // 逆方向禁止
+  if (newDir.x === -dir.x && newDir.y === -dir.y) return;
+  e.preventDefault();
+  nextDir = newDir;
+});
+</script>
+</body>
+</html>
